@@ -7,6 +7,7 @@ from pathlib import Path
 from ..config import Config
 from ..jobs import Edit, Job, NewFile
 from ..llm import estimate_tokens
+from ..memory import CANDIDATES_FIELD
 from ..proc import run_cmd
 from ..safety import PathError, resolve_in_root
 from ..state import Busy, job_lock
@@ -25,6 +26,7 @@ EDIT_SCHEMA = {
             "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
             "required": ["path", "content"]}},
         "notes": {"type": "string"},
+        **CANDIDATES_FIELD,
     },
     "required": ["edits", "new_files", "notes"],
 }
@@ -73,11 +75,13 @@ def _build_prompt(root: Path, cfg: Config, spec: str, files: list[str], context_
 
 def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test_cmd: str,
               context_files: list[str] | None = None, max_attempts: int | None = None,
-              extra_context: str = "") -> dict:
+              extra_context: str = "", memory=None) -> dict:
     root = Path(root)
     context_files = context_files or []
     max_attempts = max_attempts or cfg.max_attempts
-    base = {"job_id": None, "attempts": 0, "diff": "", "tests": {}, "notes": "", "profile": None,
+    if memory is not None:
+        extra_context = "\n\n".join(x for x in (extra_context, memory.context_for(list(files) + context_files)) if x)
+    base = {"memory_candidates": [], "job_id": None, "attempts": 0, "diff": "", "tests": {}, "notes": "", "profile": None,
             "local_tokens": {"prompt": 0, "gen": 0}}
     try:
         lock = job_lock(cfg.state_dir)
@@ -124,7 +128,7 @@ def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test
             **base, "status": status, "job_id": job.job_id, "attempts": attempts, "diff": job.diff(),
             "tests": tests, "notes": "\n".join([model_notes, *notes]).strip(), "profile": client.last_profile,
             "local_tokens": {"prompt": client.totals["prompt"] - p0, "gen": client.totals["gen"] - g0},
-            "_data": data if attempts else {},
+            "memory_candidates": data.get("memory_candidates", []) if attempts else [],
         }
         log_job(root, {"tool": "implement", "job_id": job.job_id, "status": status, "attempts": attempts,
                        "profile": client.last_profile, "local_tokens": out["local_tokens"]})

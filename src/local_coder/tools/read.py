@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..llm import estimate_tokens
+from ..memory import CANDIDATES_FIELD
 from ..safety import PathError, is_denied, resolve_in_root
 
 PRUNE_DIRS = {".git", ".local-coder", "node_modules", ".venv", "venv", "__pycache__", ".superpowers", ".pytest_cache"}
@@ -12,7 +13,8 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 
 ANSWER_SCHEMA = {
     "type": "object",
-    "properties": {"answer": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}}},
+    "properties": {"answer": {"type": "string"}, "sources": {"type": "array", "items": {"type": "string"}},
+                   **CANDIDATES_FIELD},
     "required": ["answer", "sources"],
 }
 POINTS_SCHEMA = {
@@ -97,10 +99,24 @@ def _chunks(files: list[tuple[str, str]], budget: int) -> list[str]:
 
 
 def read(client, cfg: Config, root: Path, paths: list[str], question: str, max_answer_words: int = 300,
-         extra_context: str = "") -> dict:
+         extra_context: str = "", memory=None, remember: str | None = None) -> dict:
     files, skipped = _collect(Path(root), paths, cfg.deny_patterns)
     if not files:
-        return {"answer": "", "sources": [], "skipped": skipped, "chunks": 0, "error": "no readable files"}
+        return {"answer": "", "sources": [], "skipped": skipped, "chunks": 0, "memory_candidates": [],
+                "error": "no readable files"}
+    if memory is not None:
+        extra_context = "\n\n".join(x for x in (extra_context, memory.context_for([r for r, _ in files])) if x)
+    result = _answer(client, cfg, files, skipped, question, max_answer_words, extra_context)
+    if remember and memory is not None and result["answer"]:
+        try:
+            memory.save(remember, result["answer"], question[:120], [r for r, _ in files])
+            result["remembered"] = remember
+        except ValueError as e:
+            result["memory_error"] = str(e)
+    return result
+
+
+def _answer(client, cfg, files, skipped, question, max_answer_words, extra_context) -> dict:
     budget = max(200, cfg.input_budget_tokens - estimate_tokens(question + extra_context) - 600)
     chunks = _chunks(files, budget)
     sys_msg = {"role": "system", "content": SYSTEM + (f"\n\n{extra_context}" if extra_context else "")}
@@ -108,7 +124,7 @@ def read(client, cfg: Config, root: Path, paths: list[str], question: str, max_a
         user = f"Question: {question}\nAnswer in at most {max_answer_words} words.\n\n{chunks[0]}"
         data, _ = client.chat_json([sys_msg, {"role": "user", "content": user}], ANSWER_SCHEMA, think=False)
         return {"answer": data.get("answer", ""), "sources": data.get("sources", []), "skipped": skipped,
-                "chunks": 1, "_data": data}
+                "chunks": 1, "memory_candidates": data.get("memory_candidates", [])}
     notes: list[str] = []
     for i, ch in enumerate(chunks, 1):
         user = (f"Question: {question}\nThis is part {i} of {len(chunks)}. Extract only facts relevant to the "
@@ -120,4 +136,4 @@ def read(client, cfg: Config, root: Path, paths: list[str], question: str, max_a
             f"Notes from parts of the files:\n{joined}")
     data, _ = client.chat_json([sys_msg, {"role": "user", "content": user}], ANSWER_SCHEMA, think=False)
     return {"answer": data.get("answer", ""), "sources": data.get("sources", []), "skipped": skipped,
-            "chunks": len(chunks), "_data": data}
+            "chunks": len(chunks), "memory_candidates": data.get("memory_candidates", [])}
