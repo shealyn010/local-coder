@@ -100,3 +100,11 @@ def test_dot_slash_paths_normalized(tmp_path):
     job = Job.create(tmp_path, ["./.cfg/a.py"], DENY)
     assert job.apply([Edit(r".cfg\a.py","x = 1", "x = 2")], []) == []
     assert p.read_text(encoding="utf-8") == "x = 2\n"
+
+
+def test_directory_in_files_rejected(tmp_path):
+    import pytest
+    from local_coder.safety import PathError
+    (tmp_path / "src").mkdir()
+    with pytest.raises(PathError):
+        Job.create(tmp_path, ["src"], DENY)

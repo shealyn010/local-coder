@@ -70,6 +70,9 @@ class Job:
         ensure_workdir(root)
         job_id = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
         allowed = [_norm(a) for a in allowed]
+        for rel in allowed:
+            if resolve_in_root(root, rel, deny).is_dir():
+                raise PathError(f"{rel!r} is a directory; list individual files to change")
         job = cls(root, job_id, allowed, {}, deny)
         before = job.dir / "before"
         before.mkdir(parents=True)
