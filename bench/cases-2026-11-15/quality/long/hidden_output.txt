@@ -1,0 +1,32 @@
+.F........                                                               [100%]
+================================== FAILURES ===================================
+____________________ test_returned_tasks_are_copies[json] _____________________
+
+tmp_path = WindowsPath('C:/Users/Shealyn/AppData/Local/Temp/pytest-of-Shealyn/pytest-37/test_returned_tasks_are_copies1')
+repo_factory = 'json'
+
+    @pytest.mark.parametrize("repo_factory", ["mem", "json"])
+    def test_returned_tasks_are_copies(tmp_path, repo_factory):
+        repo = InMemoryRepository() if repo_factory == "mem" else JsonFileRepository(tmp_path / "t.json")
+        repo.add(Task(1, "orig", tags=["a"]))
+>       t = repo.get(1)
+            ^^^^^^^^^^^
+
+hidden\test_hidden.py:28: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <todo.storage.JsonFileRepository object at 0x0000023D381EF4D0>
+task_id = 1
+
+    def get(self, task_id: int) -> Task | None:
+        data = self._load()
+        for t_dict in data["tasks"]:
+            if t_dict["id"] == task_id:
+>               return Task.from_dict(t_dict)
+                       ^^^^
+E               NameError: name 'Task' is not defined
+
+todo\storage.py:110: NameError
+=========================== short test summary info ===========================
+FAILED hidden/test_hidden.py::test_returned_tasks_are_copies[json] - NameErro...
+1 failed, 9 passed in 0.14s

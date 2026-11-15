@@ -1,0 +1,38 @@
+{
+ "short": {
+  "status": "passed",
+  "attempts": 1,
+  "profile": "compact",
+  "seconds": 144,
+  "local_tokens": {
+   "prompt": 990,
+   "gen": 9027
+  },
+  "hidden": "6 passed in 0.01s",
+  "error": null
+ },
+ "medium": {
+  "status": "passed",
+  "attempts": 1,
+  "profile": "compact",
+  "seconds": 115,
+  "local_tokens": {
+   "prompt": 1324,
+   "gen": 10006
+  },
+  "hidden": "1 failed, 8 passed in 0.07s",
+  "error": null
+ },
+ "long": {
+  "status": "failed",
+  "attempts": 3,
+  "profile": "compact",
+  "seconds": 295,
+  "local_tokens": {
+   "prompt": 14054,
+   "gen": 25816
+  },
+  "hidden": "1 failed, 9 passed in 0.12s",
+  "error": null
+ }
+}

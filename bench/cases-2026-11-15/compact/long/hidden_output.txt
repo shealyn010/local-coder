@@ -1,0 +1,19 @@
+........F.                                                               [100%]
+================================== FAILURES ===================================
+_______________________ test_cli_list_done_and_overdue ________________________
+
+    def test_cli_list_done_and_overdue():
+        s = svc()
+        run(s, "add", "late", "--due", "2026-11-01")
+        run(s, "add", "fine")
+>       assert run(s, "list", "--overdue")[1] == "[ ] 1 late (due 2026-11-01)\n"
+E       AssertionError: assert '[ ] 1 late  ...2026-11-01)\n' == '[ ] 1 late (...2026-11-01)\n'
+E         
+E         - [ ] 1 late (due 2026-11-01)
+E         + [ ] 1 late  (due 2026-11-01)
+E         ?            +
+
+hidden\test_hidden.py:93: AssertionError
+=========================== short test summary info ===========================
+FAILED hidden/test_hidden.py::test_cli_list_done_and_overdue - AssertionError...
+1 failed, 9 passed in 0.12s

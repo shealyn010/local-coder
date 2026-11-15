@@ -1,0 +1,78 @@
+{
+ "compact": {
+  "short": {
+   "status": "passed",
+   "attempts": 1,
+   "profile": "compact",
+   "seconds": 144,
+   "local_tokens": {
+    "prompt": 990,
+    "gen": 9027
+   },
+   "hidden": "6 passed in 0.01s",
+   "error": null
+  },
+  "medium": {
+   "status": "passed",
+   "attempts": 1,
+   "profile": "compact",
+   "seconds": 115,
+   "local_tokens": {
+    "prompt": 1324,
+    "gen": 10006
+   },
+   "hidden": "1 failed, 8 passed in 0.07s",
+   "error": null
+  },
+  "long": {
+   "status": "failed",
+   "attempts": 3,
+   "profile": "compact",
+   "seconds": 295,
+   "local_tokens": {
+    "prompt": 14054,
+    "gen": 25816
+   },
+   "hidden": "1 failed, 9 passed in 0.12s",
+   "error": null
+  }
+ },
+ "quality": {
+  "short": {
+   "status": "passed",
+   "attempts": 1,
+   "profile": "quality",
+   "seconds": 142,
+   "local_tokens": {
+    "prompt": 990,
+    "gen": 8015
+   },
+   "hidden": "6 passed in 0.01s",
+   "error": null
+  },
+  "medium": {
+   "status": "passed",
+   "attempts": 2,
+   "profile": "quality",
+   "seconds": 195,
+   "local_tokens": {
+    "prompt": 6652,
+    "gen": 12087
+   },
+   "hidden": "1 failed, 8 passed in 0.06s",
+   "error": null
+  },
+  "long": {
+   "status": "failed",
+   "attempts": 3,
+   "profile": "quality",
+   "seconds": 369,
+   "local_tokens": {
+    "prompt": 13795,
+    "gen": 25238
+   },
+   "hidden": "1 failed, 9 passed in 0.14s",
+   "error": null
+  }
+ }
+}
