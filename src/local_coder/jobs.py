@@ -156,9 +156,12 @@ class Job:
         b = self.dir / "before" / rel
         return b.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n") if b.is_file() else None
 
-    def diff(self) -> str:
+    def diff(self, only: list[str] | None = None) -> str:
         out: list[str] = []
+        wanted = {_norm(r) for r in only} if only is not None else None
         for rel in self.allowed:
+            if wanted is not None and rel not in wanted:
+                continue
             before = self._before_text(rel)
             cur_p = self.root / rel
             after = cur_p.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n") if cur_p.is_file() else None

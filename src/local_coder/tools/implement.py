@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from ..config import Config
@@ -39,6 +40,60 @@ exactly once (include enough surrounding lines to make it unique); `replace` is 
 Create new files with `new_files`. Keep changes minimal; do not reformat unrelated code.
 Put a short explanation in `notes`. Reply in JSON."""
 
+FAILURE_MARKERS = ("= FAILURES =", "= ERRORS =", "Traceback (most recent call last)")
+_TB_FILE = re.compile(r'File "([^"]+)", line (\d+)')
+_PYTEST_LOC = re.compile(r"^([\w./\\:-]+\.py):(\d+):", re.MULTILINE)
+
+
+def failure_excerpt(output: str, max_chars: int = 3000) -> str:
+    """The part of a test run that explains the failure, capped (keeps the head and the tail)."""
+    starts = [i for i in (output.find(m) for m in FAILURE_MARKERS) if i >= 0]
+    text = (output[min(starts):] if starts else output).strip()
+    if len(text) <= max_chars:
+        return text
+    head = max_chars // 3
+    return text[:head] + "\n...[truncated]...\n" + text[-(max_chars - head):]
+
+
+def relevant_lines(root: Path, output: str, files: list[str], context: int = 3, max_snippets: int = 5) -> str:
+    """Numbered source lines around every location in `output` that points into one of `files`."""
+    root_r = Path(root).resolve()
+    allowed = {f.replace("\\", "/").removeprefix("./") for f in files}
+    hits: list[tuple[str, int]] = []
+    for m in [*_TB_FILE.finditer(output), *_PYTEST_LOC.finditer(output)]:
+        raw, line = m.group(1), int(m.group(2))
+        p = Path(raw)
+        try:
+            rel = p.resolve().relative_to(root_r).as_posix() if p.is_absolute() else raw.replace("\\", "/")
+        except ValueError:
+            continue
+        if rel in allowed and (rel, line) not in hits:
+            hits.append((rel, line))
+    blocks = []
+    for rel, line in hits[:max_snippets]:
+        try:
+            src = (root_r / rel).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        lo, hi = max(1, line - context), min(len(src), line + context)
+        body = "\n".join(f"{n}| {src[n - 1]}" for n in range(lo, hi + 1))
+        blocks.append(f"=== {rel} (around line {line}) ===\n{body}")
+    return "\n".join(blocks)
+
+
+def _changes_summary(job: Job) -> str:
+    created = [r for r in job.allowed if not job.existed.get(r) and (job.root / r).is_file()]
+    modified = [r for r in job.allowed if job.existed.get(r)]
+    parts = [f"created: {r} (current content is shown above)" for r in created]
+    d = job.diff(only=modified) if modified else ""
+    if d:
+        parts.append("diff of modified files vs. original:\n" + d)
+    return "\n".join(parts) or "(no changes on disk)"
+
+
+def _archive(job: Job, attempt: int, record: dict) -> None:
+    (job.dir / f"attempt_{attempt}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+
 
 def _file_block(root: Path, rel: str, deny: list[str]) -> str:
     p = resolve_in_root(root, rel, deny)
@@ -73,6 +128,18 @@ def _build_prompt(root: Path, cfg: Config, spec: str, files: list[str], context_
     return "\n".join(parts)
 
 
+def _failure_feedback(job: Job, root: Path, files: list[str], output: str, exit_code, timed_out: bool) -> str:
+    snippets = relevant_lines(root, output, files) or "(no locations in the files you may change)"
+    return (
+        f"Tests failed (exit code {exit_code}{', timed out' if timed_out else ''}). Failure output:\n"
+        f"```\n{failure_excerpt(output)}\n```\n\n"
+        f"Relevant lines (current files):\n{snippets}\n\n"
+        f"Changes so far:\n{_changes_summary(job)}\n\n"
+        "Find the root cause of the first error above and fix it with minimal edits. Base `search` strings on the "
+        'current file contents shown under "Files you may change"; do not rewrite files that already work.'
+    )
+
+
 def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test_cmd: str,
               context_files: list[str] | None = None, max_attempts: int | None = None,
               extra_context: str = "", memory=None) -> dict:
@@ -95,35 +162,43 @@ def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test
             return {**base, "status": "error", "error": str(e)}
         p0, g0 = client.totals["prompt"], client.totals["gen"]
         notes: list[str] = []
-        feedback, status, tests, attempts, model_notes = "", "failed", {}, 0, ""
+        feedback, status, tests, attempts, model_notes, data = "", "failed", {}, 0, "", {}
         files_tokens = estimate_tokens("".join(_file_block(root, f, cfg.deny_patterns) for f in files))
         if files_tokens > cfg.input_budget_tokens:
             return {**base, "job_id": job.job_id, "status": "error",
                     "error": f"files to change are too large for the local context (~{files_tokens} tokens)"}
         sys_msg = {"role": "system", "content": SYSTEM + (f"\n\n{extra_context}" if extra_context else "")}
+        last_output = ""
         for attempts in range(1, max_attempts + 1):
             user = _build_prompt(root, cfg, spec, files, context_files, test_cmd, feedback, notes)
             data, res = client.chat_json([sys_msg, {"role": "user", "content": user}], EDIT_SCHEMA, think=True)
+            record = {"prompt": user, "response": data, "finish": res.finish}
             if res.finish == "length":
                 feedback = "Your reasoning was too long and got cut off. Think less and output the edits directly."
+                _archive(job, attempts, record)
                 continue
             model_notes = data.get("notes", "")
             errs = job.apply(
                 [Edit(e["path"], e["search"], e["replace"]) for e in data.get("edits", [])],
                 [NewFile(n["path"], n["content"]) for n in data.get("new_files", [])],
             )
+            record["apply_errors"] = errs
             if errs:
                 feedback = "Your edits could not be applied (nothing was written):\n" + "\n".join(f"- {e}" for e in errs)
+                _archive(job, attempts, record)
                 continue
             r = run_cmd(test_cmd, root, cfg.cmd_timeout_s)
+            last_output = r.output
+            record.update(test_exit_code=r.exit_code, test_timed_out=r.timed_out, test_output=r.output[-20000:])
+            _archive(job, attempts, record)
             if r.exit_code == 0 and not r.timed_out:
                 status = "passed"
                 tests = {"exit_code": 0, "timed_out": False, "summary": "\n".join(r.output.strip().splitlines()[-5:])}
                 break
-            dg = digest(client, cfg, root, text=r.output, focus="test failures")
-            tests = {"exit_code": r.exit_code, "timed_out": r.timed_out, "summary": dg["result"]}
-            summary = dg["result"] if isinstance(dg["result"], str) else json.dumps(dg["result"], ensure_ascii=False)
-            feedback = f"Tests failed (exit code {r.exit_code}):\n{summary}\n\nCurrent diff vs. original:\n{job.diff()}"
+            tests = {"exit_code": r.exit_code, "timed_out": r.timed_out, "summary": failure_excerpt(r.output)}
+            feedback = _failure_feedback(job, root, files, r.output, r.exit_code, r.timed_out)
+        if status != "passed" and last_output:
+            tests["summary"] = digest(client, cfg, root, text=last_output, focus="test failures")["result"]
         out = {
             **base, "status": status, "job_id": job.job_id, "attempts": attempts, "diff": job.diff(),
             "tests": tests, "notes": "\n".join([model_notes, *notes]).strip(), "profile": client.last_profile,
