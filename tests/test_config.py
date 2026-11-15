@@ -3,10 +3,10 @@ from local_coder.config import load_config
 
 def test_load_default_config():
     cfg = load_config()
-    assert cfg.default_profile == "quality"
-    assert cfg.profiles["quality"].min_free_gb == 16
+    assert cfg.default_profile == "compact"
+    assert set(cfg.profiles) == {"compact"}
     assert cfg.profiles["compact"].min_free_gb == 8
-    assert cfg.profiles["quality"].model.name == "Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf"
+    assert cfg.profiles["compact"].model.name == "Qwen3.6-35B-A3B-APEX-MTP-I-Compact.gguf"
     assert cfg.port == 8080 and cfg.host == "127.0.0.1"
     assert cfg.idle_minutes == 10 and cfg.max_attempts == 3 and cfg.json_retries == 3
     assert cfg.input_budget_tokens == 24000 and cfg.cmd_timeout_s == 300

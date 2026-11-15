@@ -30,7 +30,8 @@ claude mcp add --scope user local-coder -- uv run --project D:\PythonProject\qwe
 
 ## 配置（`config.toml`）
 
-- `default_profile`：`quality`（默认，需可用内存 ≥ 16GB）或 `compact`（≥ 8GB）；内存不够时自动降档，结果里会写明
+- `default_profile`：`compact`（Qwen3.6-35B-A3B APEX I-Compact，需可用内存 ≥ 8GB）。I-Quality 经实测（`bench/cases-2026-11-15/`）没有明显优势、多占约 8GB 内存，已卸载；
+  以后加了内存想再试，按 `config.toml` 里的注释加一个档位即可，内存不够时会自动降回 compact
 - `idle_minutes`：llama-server 空闲多久自动关闭（默认 10）
 - `common_args`：llama-server 启动参数（已按实测调好：MTP、`-ub 2048`、`--load-mode none`）
 - `deny_patterns`：读写黑名单

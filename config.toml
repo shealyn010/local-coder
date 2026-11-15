@@ -11,8 +11,8 @@ common_args = [
     "-b", "2048", "-ub", "2048",
 ]
 
-# 默认档位；内存不够时按 min_free_gb 从大到小自动降档
-default_profile = "quality"
+# 默认档位；有多个档位时，内存不够会按 min_free_gb 从大到小自动降档
+default_profile = "compact"
 
 idle_minutes = 10              # llama-server 空闲多久后关闭
 input_budget_tokens = 24000    # 单次请求输入预算（估算：字符数/3）
@@ -27,11 +27,11 @@ deny_patterns = [".env", "*.pem", "*.key", ".ssh", "AppData", ".git"]
 # 全局状态目录（锁、last_used、server.json）；留空 = %LOCALAPPDATA%\local-coder
 state_dir = ""
 
-[profiles.quality]
-model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf'
-min_free_gb = 16
-# 不锁定 14GB 固定内存（pinned）：否则可用内存 < ~18GB 时会报 "CUDA error: shared object initialization failed"
-env = { GGML_CUDA_NO_PINNED = "1" }
+# 可以再加更大的档位（例如加内存后用 I-Quality），写法：
+# [profiles.quality]
+# model = 'D:\models\...\Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf'
+# min_free_gb = 16
+# env = { GGML_CUDA_NO_PINNED = "1" }   # 大模型在内存 < ~18GB 时需要，否则 CUDA error
 
 [profiles.compact]
 model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Compact.gguf'

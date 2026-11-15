@@ -1,9 +1,12 @@
 import json
 import time
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from local_coder import server_mgr as sm
+from local_coder.config import Profile
 from local_coder.state import touch_last_used
 
 
@@ -23,12 +26,23 @@ class FakeProc:
         self.killed = True
 
 
-def test_choose_default_when_enough(cfg):
-    assert sm.choose_profile(cfg, 18.0)[0] == "quality"
+@pytest.fixture
+def cfg_q(cfg):
+    """Config with an extra, larger default profile, to exercise the fallback path."""
+    big = Profile("quality", Path("big.gguf"), 16, {"GGML_CUDA_NO_PINNED": "1"})
+    return replace(cfg, profiles={**cfg.profiles, "quality": big}, default_profile="quality")
 
 
-def test_choose_fallback(cfg):
-    name, note = sm.choose_profile(cfg, 10.0)
+def test_default_profile_is_compact(cfg):
+    assert sm.choose_profile(cfg, 30.0)[0] == "compact"
+
+
+def test_choose_default_when_enough(cfg_q):
+    assert sm.choose_profile(cfg_q, 18.0)[0] == "quality"
+
+
+def test_choose_fallback(cfg_q):
+    name, note = sm.choose_profile(cfg_q, 10.0)
     assert name == "compact" and "10.0" in note
 
 
@@ -37,8 +51,8 @@ def test_choose_none(cfg):
         sm.choose_profile(cfg, 5.0)
 
 
-def test_choose_forced_warns(cfg):
-    name, note = sm.choose_profile(cfg, 10.0, forced="quality")
+def test_choose_forced_warns(cfg_q):
+    name, note = sm.choose_profile(cfg_q, 10.0, forced="quality")
     assert name == "quality" and "warning" in note.lower()
 
 
@@ -73,7 +87,8 @@ def _fake_start(monkeypatch, outcomes, avail=18.0):
     return spawned
 
 
-def test_start_default_profile(cfg, monkeypatch):
+def test_start_default_profile(cfg_q, monkeypatch):
+    cfg = cfg_q
     spawned = _fake_start(monkeypatch, [True])
     info = sm.ensure_server(cfg)
     assert info.profile == "quality" and info.owned
@@ -81,9 +96,9 @@ def test_start_default_profile(cfg, monkeypatch):
     assert [s[0] for s in spawned] == ["quality"]
 
 
-def test_retry_then_fallback(cfg, monkeypatch):
+def test_retry_then_fallback(cfg_q, monkeypatch):
     spawned = _fake_start(monkeypatch, [False, False, True])
-    info = sm.ensure_server(cfg)
+    info = sm.ensure_server(cfg_q)
     assert [s[0] for s in spawned] == ["quality", "quality", "compact"]
     assert info.profile == "compact" and "quality" in info.note
     assert spawned[0][1].killed and spawned[1][1].killed
@@ -114,8 +129,6 @@ def test_build_args_include_sleep_idle(cfg):
     assert args[args.index("--port") + 1] == str(cfg.port)
 
 
-def test_profile_env_passed_to_server(cfg):
-    assert cfg.profiles["quality"].env == {"GGML_CUDA_NO_PINNED": "1"}
-    env = sm.build_env(cfg.profiles["quality"])
+def test_profile_env_passed_to_server(cfg_q):
+    env = sm.build_env(cfg_q.profiles["quality"])
     assert env["GGML_CUDA_NO_PINNED"] == "1" and "PATH" in env
-    assert "GGML_CUDA_NO_PINNED" not in sm.build_env(cfg.profiles["compact"]) or cfg.profiles["compact"].env
