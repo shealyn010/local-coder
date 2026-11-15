@@ -14,7 +14,7 @@ from .config import load_config
 from .jobs import Job
 from .llm import LlamaClient, LLMError
 from .memory import MemoryStore
-from .safety import PathError
+from .safety import PathError, check_root
 from .server_mgr import ServerError
 from .state import Busy
 from .stats import log_job, summary
@@ -38,7 +38,7 @@ EXPECTED_ERRORS = (ServerError, LLMError, PathError, Busy, ValueError, FileNotFo
 
 
 def _root(root: str | None) -> Path:
-    return Path(root) if root else Path(os.getcwd())
+    return check_root(Path(root) if root else Path(os.getcwd()))
 
 
 async def _run(fn):

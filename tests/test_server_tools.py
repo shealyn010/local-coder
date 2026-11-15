@@ -72,3 +72,10 @@ def test_status_offline(tmp_path, monkeypatch, cfg):
     monkeypatch.setattr(server_mgr, "_health", lambda cfg: False)
     r = call("local_status", {"root": str(tmp_path)})
     assert r["server_online"] is False and "available_memory_gb" in r and r["usage"]["jobs"] == 0
+
+
+def test_codex_sandbox_root_rejected(monkeypatch, cfg):
+    monkeypatch.setattr(server, "load_config", lambda: cfg)
+    bad = r"C:\Users\u\AppData\Local\Packages\OpenAI.Codex_x\AC\#!sandbox.{1}\Temp\proj"
+    r = call("local_read", {"paths": ["a.py"], "question": "q", "root": bad})
+    assert r["status"] == "error" and "sandbox" in r["error"]
