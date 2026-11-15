@@ -25,3 +25,13 @@ def resolve_in_root(root: Path, rel: str, deny_patterns: list[str]) -> Path:
     if is_denied(target.relative_to(root_r), deny_patterns):
         raise PathError(f"path is on the deny list: {rel!r}")
     return target
+
+
+def check_root(root: Path) -> Path:
+    """Validate a project root passed in by an MCP client and return it resolved."""
+    path_str = str(root).lower().replace("\\", "/")
+    if "/packages/openai.codex" in path_str and "/#!sandbox" in path_str:
+        raise PathError(f"root is inside the Codex sandbox ({root}); local-coder runs outside the sandbox and cannot see files there. Copy the project into your workspace instead.")
+    if not root.exists() or not root.is_dir():
+        raise PathError(f"path does not exist: {root}")
+    return Path(root).resolve()
