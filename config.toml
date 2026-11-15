@@ -1,0 +1,36 @@
+# local-coder 配置。所有可调参数都在这里。
+
+llama_bin = 'D:\models\llama.cpp\b12399\bin\llama-server.exe'
+host = "127.0.0.1"
+port = 8080
+common_args = [
+    "--no-mmproj", "--fit", "on", "--fit-target", "1024",
+    "-c", "32768", "-np", "1", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0",
+    "--threads", "8", "--reasoning-budget", "8192", "--jinja",
+    "--load-mode", "none", "--spec-type", "draft-mtp", "--spec-draft-n-max", "2",
+    "-b", "2048", "-ub", "2048",
+]
+
+# 默认档位；内存不够时按 min_free_gb 从大到小自动降档
+default_profile = "quality"
+
+idle_minutes = 10              # llama-server 空闲多久后关闭
+input_budget_tokens = 24000    # 单次请求输入预算（估算：字符数/3）
+json_retries = 3               # JSON 解析失败重试次数
+max_attempts = 3               # local_implement 默认最多几轮
+cmd_timeout_s = 300            # 测试/命令超时
+digest_passthrough_tokens = 2000  # 输出短于此值时 local_digest 不调用模型
+
+# 读写黑名单（按路径任一分段做 fnmatch）
+deny_patterns = [".env", "*.pem", "*.key", ".ssh", "AppData", ".git"]
+
+# 全局状态目录（锁、last_used、server.json）；留空 = %LOCALAPPDATA%\local-coder
+state_dir = ""
+
+[profiles.quality]
+model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf'
+min_free_gb = 16
+
+[profiles.compact]
+model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Compact.gguf'
+min_free_gb = 8
