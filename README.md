@@ -1,0 +1,52 @@
+# local-coder
+
+让 Claude Code（或任何 MCP 客户端）把"读大文件、写代码、看测试日志"交给本机的 Qwen3.6-35B-A3B，
+云端只看结论、diff 和失败清单，从而省 token。设计见 `docs/superpowers/specs/2026-11-15-local-coder-mcp-design.md`，
+模型试验记录见 `docs/bench-2026-11-15.md`。
+
+## 工具
+
+| 工具 | 作用 |
+|---|---|
+| `local_implement` | 按规格改指定文件，自己跑测试，最多 3 轮，返回 diff + 测试摘要（不自动还原） |
+| `local_read` | 读文件/目录回答一个问题，太长自动分块；`remember=` 可存为记忆 |
+| `local_digest` | 跑命令或给文本，压缩成失败清单；短输出原样返回 |
+| `local_revert` | 还原某次 `local_implement` |
+| `local_memory` | 由 Claude 维护的长期记忆（list/get/save/delete），存在 `<项目>/.local-coder/memory/` |
+| `local_status` | 服务是否在线、档位、可用内存、显存、本项目累计本地 token |
+
+## 安装与注册
+
+```bash
+cd D:\PythonProject\qwen
+uv sync
+claude mcp add --scope user local-coder -- uv run --project D:\PythonProject\qwen local-coder
+```
+
+可选：
+- 子代理：把 `integrations/local-delegate.md` 复制到 `%USERPROFILE%\.claude\agents\`
+- 委托规则：把 `integrations/claude-md-snippet.md` 的内容加到项目或用户级 `CLAUDE.md`
+- 如果长任务被 Claude Code 的工具超时打断：设置环境变量 `MCP_TOOL_TIMEOUT=900000`（毫秒）后重启 Claude Code
+
+## 配置（`config.toml`）
+
+- `default_profile`：`quality`（默认，需可用内存 ≥ 16GB）或 `compact`（≥ 8GB）；内存不够时自动降档，结果里会写明
+- `idle_minutes`：llama-server 空闲多久自动关闭（默认 10）
+- `common_args`：llama-server 启动参数（已按实测调好：MTP、`-ub 2048`、`--load-mode none`）
+- `deny_patterns`：读写黑名单
+- 另一个配置文件：设置环境变量 `LOCAL_CODER_CONFIG=路径`
+
+运行状态（锁、日志、`server.json`）在 `%LOCALAPPDATA%\local-coder\`；llama-server 日志在其中的 `server.log`。
+每个项目的任务备份、日志和记忆在 `<项目>/.local-coder/`（已自动 git 忽略）。
+
+## 测试
+
+```bash
+uv run pytest -q
+```
+
+```bash
+uv run pytest -m slow -q
+```
+
+第二条需要真实模型，会启动 llama-server。

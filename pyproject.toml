@@ -24,5 +24,6 @@ packages = ["src/local_coder"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = ["fixtures", ".*", "__pycache__"]
 markers = ["slow: needs the real local model (llama-server + GGUF)"]
 addopts = "-m 'not slow'"
