@@ -20,13 +20,16 @@
 ```bash
 cd D:\PythonProject\qwen
 uv sync
-claude mcp add --scope user local-coder -- uv run --project D:\PythonProject\qwen local-coder
+claude mcp add --scope user local-coder -- D:\PythonProject\qwen\.venv\Scripts\python.exe -m local_coder.server
 ```
 
 可选：
 - 子代理：把 `integrations/local-delegate.md` 复制到 `%USERPROFILE%\.claude\agents\`
 - 委托规则：把 `integrations/claude-md-snippet.md` 的内容加到项目或用户级 `CLAUDE.md`
 - 如果长任务被 Claude Code 的工具超时打断：设置环境变量 `MCP_TOOL_TIMEOUT=900000`（毫秒）后重启 Claude Code
+
+注册时**不要用 `uv run`** 启动：`uv run` 每次都会尝试重装项目，而 `.venv\Scripts\local-coder.exe` 正被另一个客户端
+（Claude Code / Codex）里运行着的 local-coder 占用，会导致启动失败。直接用虚拟环境里的 Python 启动即可。
 
 ## 配置（`config.toml`）
 
@@ -43,11 +46,11 @@ claude mcp add --scope user local-coder -- uv run --project D:\PythonProject\qwe
 ## 测试
 
 ```bash
-uv run pytest -q
+.venv\Scripts\python.exe -m pytest -q
 ```
 
 ```bash
-uv run pytest -m slow -q
+.venv\Scripts\python.exe -m pytest -m slow -q
 ```
 
 第二条需要真实模型，会启动 llama-server。

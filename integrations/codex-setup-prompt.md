@@ -12,8 +12,8 @@
 
 ```toml
 [mcp_servers.local-coder]
-command = "uv"
-args = ["run", "--project", "D:/PythonProject/qwen", "local-coder"]
+command = 'D:\PythonProject\qwen\.venv\Scripts\python.exe'
+args = ["-m", "local_coder.server"]
 startup_timeout_sec = 60
 tool_timeout_sec = 900
 ```
@@ -52,3 +52,4 @@ tool_timeout_sec = 900
 3. **状态目录不能放在 AppData**：Codex 桌面版是商店应用，它启动的进程对 `%LOCALAPPDATA%` 的写入会被重定向，导致和 Claude 侧不共享任务锁与服务记录。
    `config.toml` 里的 `state_dir` 已改为 `D:\models\local-coder`。
 4. 新对话里的 location 要选 **This computer**，否则无法发送消息（提示 "Select a remote computer to continue"）。
+5. **启动命令不要用 `uv run`**：`uv run` 会尝试重装项目，而 `local-coder.exe` 正被另一个客户端占用时会失败（os error 32）。直接用 `.venv\Scripts\python.exe -m local_coder.server`。
