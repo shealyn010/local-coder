@@ -1,0 +1,12 @@
+{
+ "status": "passed",
+ "attempts": 2,
+ "profile": "quality",
+ "seconds": 245,
+ "local_tokens": {
+  "prompt": 8475,
+  "gen": 14423
+ },
+ "job_id": "20261115-015907-a5ff",
+ "hidden": "10 passed in 0.03s"
+}
