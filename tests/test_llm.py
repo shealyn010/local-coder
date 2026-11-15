@@ -67,3 +67,39 @@ def test_touches_last_used(cfg, monkeypatch):
 
 def test_estimate_tokens():
     assert llm.estimate_tokens("abcdef") == 3
+
+
+def test_last_used_touched_before_request(cfg, monkeypatch):
+    """The idle watchdog must never see a stale last_used while a request is in flight."""
+    import time
+    from local_coder.state import read_last_used
+    seen = []
+
+    def handler(request):
+        seen.append(read_last_used(cfg.state_dir))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "a"}, "finish_reason": "stop"}],
+                                         "timings": {}})
+
+    monkeypatch.setattr(llm, "ensure_server", lambda cfg, forced_profile=None: ServerInfo("compact", cfg.base_url, 1, True, "n"))
+    client = llm.LlamaClient(cfg, transport=httpx.MockTransport(handler))
+    t0 = time.time()
+    client.chat([{"role": "user", "content": "x"}], think=False)
+    assert seen and seen[0] >= t0 - 1
+
+
+def test_heartbeat_during_long_request(cfg, monkeypatch):
+    import time
+    from local_coder.state import read_last_used
+    monkeypatch.setattr(llm, "HEARTBEAT_S", 0.2)
+    seen = []
+
+    def handler(request):
+        first = read_last_used(cfg.state_dir)
+        time.sleep(1.0)
+        seen.append(read_last_used(cfg.state_dir) - first)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "a"}, "finish_reason": "stop"}],
+                                         "timings": {}})
+
+    monkeypatch.setattr(llm, "ensure_server", lambda cfg, forced_profile=None: ServerInfo("compact", cfg.base_url, 1, True, "n"))
+    llm.LlamaClient(cfg, transport=httpx.MockTransport(handler)).chat([{"role": "user", "content": "x"}], think=False)
+    assert seen[0] > 0.5  # last_used kept moving while the request was in flight

@@ -1,7 +1,9 @@
 """OpenAI-compatible client for the local llama-server."""
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
 import time
 from dataclasses import dataclass
 
@@ -30,6 +32,30 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 3 + 1
 
 
+HEARTBEAT_S = 30.0
+
+
+@contextlib.contextmanager
+def _heartbeat(state_dir):
+    """Keep last_used fresh while a (possibly multi-minute) request is in flight."""
+    stop = threading.Event()
+
+    def beat():
+        while not stop.wait(HEARTBEAT_S):
+            try:
+                touch_last_used(state_dir)
+            except OSError:
+                pass
+
+    t = threading.Thread(target=beat, name="local-coder-heartbeat", daemon=True)
+    t.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        t.join(timeout=5)
+
+
 SAMPLING = {
     True: {"temperature": 0.6, "top_p": 0.95, "top_k": 20},
     False: {"temperature": 0.7, "top_p": 0.8, "top_k": 20},
@@ -47,6 +73,14 @@ class LlamaClient:
 
     def chat(self, messages: list[dict], think: bool, max_tokens: int = 16000,
              response_format: dict | None = None) -> ChatResult:
+        # Mark the server as in use BEFORE looking at it, so no idle watchdog (in any local-coder process)
+        # can stop it between the health check and the end of this request.
+        touch_last_used(self.cfg.state_dir)
+        with _heartbeat(self.cfg.state_dir):
+            return self._chat(messages, think, max_tokens, response_format)
+
+    def _chat(self, messages: list[dict], think: bool, max_tokens: int,
+              response_format: dict | None) -> ChatResult:
         info = ensure_server(self.cfg, self.profile)
         self.last_profile, self.last_note = info.profile, info.note
         body = {"messages": messages, "max_tokens": max_tokens,
