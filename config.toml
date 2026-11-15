@@ -25,7 +25,8 @@ digest_passthrough_tokens = 2000  # 输出短于此值时 local_digest 不调用
 deny_patterns = [".env", "*.pem", "*.key", ".ssh", "AppData", ".git"]
 
 # 全局状态目录（锁、last_used、server.json）；留空 = %LOCALAPPDATA%\local-coder
-state_dir = ""
+# 放在 AppData 之外：Codex 桌面版（商店应用）启动的进程对 AppData 的写入会被重定向，导致和 Claude 侧不共享锁与服务记录
+state_dir = 'D:\models\local-coder'
 
 # 可以再加更大的档位（例如加内存后用 I-Quality），写法：
 # [profiles.quality]

@@ -41,3 +41,14 @@ tool_timeout_sec = 900
 5. 再调用一次 `local_digest`，`root` 为 `<P>`，`cmd` 为 `python -m pytest -q -p no:cacheprovider --noconftest tests/test_duration.py`，
    报告它列出了几个失败（预期是 5 个）。
 6. 如果遇到工具看不到、调用超时被打断、返回 `error` 或 `busy`，把原始报错完整贴给我，不要自行绕过。
+
+---
+
+## 已知坑（2026-11-15 实测）
+
+1. **加配置之前创建的对话看不到新 MCP 工具**：Codex 在创建对话时就确定了可用的 MCP 工具，重启应用也不会刷新旧对话。加完配置后必须**新建对话**。
+2. **不要把测试项目复制到 Codex 沙箱的临时目录**：Codex 的命令在 Windows 沙箱里执行，写进 `AppData\Local\Packages\OpenAI.Codex_...\AC\#!sandbox...\Temp` 的文件，
+   在沙箱外运行的 local-coder 看不到（会出现 `file or directory not found`）。测试项目要放在工作区里，例如 `D:\PythonProject\qwen\tests\fixtures\_codex_run`。
+3. **状态目录不能放在 AppData**：Codex 桌面版是商店应用，它启动的进程对 `%LOCALAPPDATA%` 的写入会被重定向，导致和 Claude 侧不共享任务锁与服务记录。
+   `config.toml` 里的 `state_dir` 已改为 `D:\models\local-coder`。
+4. 新对话里的 location 要选 **This computer**，否则无法发送消息（提示 "Select a remote computer to continue"）。
