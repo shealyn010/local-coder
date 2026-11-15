@@ -1,0 +1,83 @@
+{
+ "t1_service__bare": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 81,
+  "local_prompt_tokens": 1304,
+  "local_gen_tokens": 5988,
+  "hidden": "4 passed in 0.03s",
+  "error": null
+ },
+ "t1_service__graph": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 61,
+  "local_prompt_tokens": 2636,
+  "local_gen_tokens": 5177,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t1_service__full": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 48,
+  "local_prompt_tokens": 3994,
+  "local_gen_tokens": 3947,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t2_cli__bare": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 63,
+  "local_prompt_tokens": 1192,
+  "local_gen_tokens": 5524,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t2_cli__graph": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 85,
+  "local_prompt_tokens": 2110,
+  "local_gen_tokens": 7319,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t2_cli__full": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 107,
+  "local_prompt_tokens": 3912,
+  "local_gen_tokens": 9431,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t3_models__bare": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 70,
+  "local_prompt_tokens": 842,
+  "local_gen_tokens": 6169,
+  "hidden": "4 passed in 0.03s",
+  "error": null
+ },
+ "t3_models__graph": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 72,
+  "local_prompt_tokens": 1332,
+  "local_gen_tokens": 6266,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ },
+ "t3_models__full": {
+  "status": "passed",
+  "attempts": 1,
+  "seconds": 71,
+  "local_prompt_tokens": 3877,
+  "local_gen_tokens": 5942,
+  "hidden": "4 passed in 0.02s",
+  "error": null
+ }
+}
