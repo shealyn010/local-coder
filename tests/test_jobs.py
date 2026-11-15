@@ -108,3 +108,16 @@ def test_directory_in_files_rejected(tmp_path):
     (tmp_path / "src").mkdir()
     with pytest.raises(PathError):
         Job.create(tmp_path, ["src"], DENY)
+
+
+def test_empty_search_on_missing_file_creates_it(tmp_path):
+    job = Job.create(tmp_path, ["pkg/new.py"], DENY)
+    assert job.apply([Edit("pkg/new.py", "", "z = 1\n")], []) == []
+    assert (tmp_path / "pkg/new.py").read_text(encoding="utf-8") == "z = 1\n"
+
+
+def test_empty_search_on_existing_file_rejected(tmp_path):
+    mk(tmp_path, "a.py", "x = 1\n")
+    job = Job.create(tmp_path, ["a.py"], DENY)
+    errs = job.apply([Edit("a.py", "", "y")], [])
+    assert errs and "empty" in errs[0]

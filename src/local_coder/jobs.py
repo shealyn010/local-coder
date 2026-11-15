@@ -131,11 +131,18 @@ class Job:
                 except UnicodeDecodeError:
                     errors.append(f"{ed.path}: file is not UTF-8 text")
                     continue
+            elif not ed.search:
+                # Models sometimes "create" a file as an edit with an empty search; accept that as a new file.
+                pending[rel] = (p, ed.replace.replace("\r\n", "\n"), False)
+                continue
             else:
                 errors.append(f"{ed.path}: edit #{i}: file does not exist (use new_files to create it)")
                 continue
             search = ed.search.replace("\r\n", "\n")
-            n = text.count(search) if search else 0
+            if not search:
+                errors.append(f"{ed.path}: edit #{i}: search text is empty; copy the exact text to replace")
+                continue
+            n = text.count(search)
             if n == 0:
                 errors.append(f"{ed.path}: edit #{i}: search text not found")
                 continue
