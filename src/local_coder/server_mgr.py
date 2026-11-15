@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
 import time
@@ -48,10 +49,14 @@ def build_args(cfg: Config, prof: Profile) -> list[str]:
             *cfg.common_args, "--sleep-idle-seconds", str(cfg.idle_minutes * 60)]
 
 
+def build_env(prof: Profile) -> dict[str, str]:
+    return {**os.environ, **prof.env}
+
+
 def _spawn(cfg: Config, prof: Profile):
     cfg.state_dir.mkdir(parents=True, exist_ok=True)
     log = open(cfg.state_dir / "server.log", "ab")
-    return subprocess.Popen(build_args(cfg, prof), stdout=subprocess.DEVNULL, stderr=log, stdin=subprocess.DEVNULL,
+    return subprocess.Popen(build_args(cfg, prof), env=build_env(prof), stdout=subprocess.DEVNULL, stderr=log, stdin=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 

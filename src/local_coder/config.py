@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +15,7 @@ class Profile:
     name: str
     model: Path
     min_free_gb: float
+    env: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,8 @@ def load_config(path: Path | None = None) -> Config:
     path = Path(path) if path else Path(os.environ.get("LOCAL_CODER_CONFIG", DEFAULT_CONFIG))
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     profiles = {
-        name: Profile(name=name, model=Path(p["model"]), min_free_gb=float(p["min_free_gb"]))
+        name: Profile(name=name, model=Path(p["model"]), min_free_gb=float(p["min_free_gb"]),
+                      env={k: str(v) for k, v in p.get("env", {}).items()})
         for name, p in raw["profiles"].items()
     }
     if raw["default_profile"] not in profiles:

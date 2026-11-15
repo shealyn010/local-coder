@@ -30,6 +30,8 @@ state_dir = ""
 [profiles.quality]
 model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf'
 min_free_gb = 16
+# 不锁定 14GB 固定内存（pinned）：否则可用内存 < ~18GB 时会报 "CUDA error: shared object initialization failed"
+env = { GGML_CUDA_NO_PINNED = "1" }
 
 [profiles.compact]
 model = 'D:\models\qwen3.6-35b-a3b-apex-mtp\Qwen3.6-35B-A3B-APEX-MTP-I-Compact.gguf'

@@ -112,3 +112,10 @@ def test_build_args_include_sleep_idle(cfg):
     assert args[i + 1] == str(cfg.idle_minutes * 60)
     assert args[args.index("-m") + 1].endswith("I-Compact.gguf")
     assert args[args.index("--port") + 1] == str(cfg.port)
+
+
+def test_profile_env_passed_to_server(cfg):
+    assert cfg.profiles["quality"].env == {"GGML_CUDA_NO_PINNED": "1"}
+    env = sm.build_env(cfg.profiles["quality"])
+    assert env["GGML_CUDA_NO_PINNED"] == "1" and "PATH" in env
+    assert "GGML_CUDA_NO_PINNED" not in sm.build_env(cfg.profiles["compact"]) or cfg.profiles["compact"].env
