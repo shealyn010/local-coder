@@ -104,3 +104,11 @@ def test_idle_check_stops_recorded_server(cfg, monkeypatch):
     assert sm.idle_check(cfg, now=time.time() + 60) is False
     assert sm.idle_check(cfg, now=time.time() + cfg.idle_minutes * 60 + 5) is True
     assert stopped == [4242] and not (cfg.state_dir / "server.json").exists()
+
+
+def test_build_args_include_sleep_idle(cfg):
+    args = sm.build_args(cfg, cfg.profiles["compact"])
+    i = args.index("--sleep-idle-seconds")
+    assert args[i + 1] == str(cfg.idle_minutes * 60)
+    assert args[args.index("-m") + 1].endswith("I-Compact.gguf")
+    assert args[args.index("--port") + 1] == str(cfg.port)

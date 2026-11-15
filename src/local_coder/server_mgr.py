@@ -41,11 +41,17 @@ def _available_gb() -> float:
     return psutil.virtual_memory().available / 1024**3
 
 
+def build_args(cfg: Config, prof: Profile) -> list[str]:
+    # --sleep-idle-seconds frees the model's VRAM/RAM even if no local-coder watchdog is alive any more;
+    # the server wakes up by itself (~6s) on the next request.
+    return [str(cfg.llama_bin), "-m", str(prof.model), "--host", cfg.host, "--port", str(cfg.port),
+            *cfg.common_args, "--sleep-idle-seconds", str(cfg.idle_minutes * 60)]
+
+
 def _spawn(cfg: Config, prof: Profile):
     cfg.state_dir.mkdir(parents=True, exist_ok=True)
     log = open(cfg.state_dir / "server.log", "ab")
-    args = [str(cfg.llama_bin), "-m", str(prof.model), "--host", cfg.host, "--port", str(cfg.port), *cfg.common_args]
-    return subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=log, stdin=subprocess.DEVNULL,
+    return subprocess.Popen(build_args(cfg, prof), stdout=subprocess.DEVNULL, stderr=log, stdin=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 

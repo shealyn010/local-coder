@@ -168,6 +168,8 @@ async def local_status(root: str | None = None) -> dict:
 
 
 def main() -> None:
+    # Any running local-coder process cleans up an idle llama-server, even one started by a closed session.
+    server_mgr._start_watchdog(load_config())
     app.run("stdio")
 
 
