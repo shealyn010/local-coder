@@ -1,0 +1,6 @@
+.venv/
+.local-coder/
+__pycache__/
+.superpowers/
+*.egg-info/
+.pytest_cache/
