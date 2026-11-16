@@ -23,12 +23,16 @@ from .tools.digest import digest
 from .tools.implement import implement
 from .tools.read import read
 
-INSTRUCTIONS = """Local Qwen3.6-35B-A3B model on this machine. Use it to save cloud tokens:
+INSTRUCTIONS = """Local Qwen3.6-35B-A3B model on this machine. Use it to save cloud tokens.
+Most cloud cost comes from content sitting in your context and being re-read every turn, so READING is what to
+offload first: do not Read files over ~200 lines, whole directories, bundles, logs, long diffs or test output
+yourself; ask the local model and keep only its answer. Tell your subagents to do the same.
 - local_read: answer a question about large files/directories without reading them yourself.
 - local_digest: run a command (tests/build) and get only the failures.
 - local_implement: hand a precise spec + test command to the local model; it edits only the listed files,
   runs the tests itself (up to 3 rounds) and returns a diff. ALWAYS review the diff and test result before
-  accepting; call local_revert(job_id) to undo.
+  accepting; call local_revert(job_id) to undo. Delegate when the spec is much shorter than the code
+  (boilerplate, data, CSS/HTML, test scaffolding, pure functions); write tiny edits yourself.
 - local_memory: long-term project memory that YOU curate (save what is durable and useful; the local model only
   suggests memory_candidates).
 Design, cross-module decisions, security-sensitive code and final acceptance stay with you.

@@ -25,7 +25,7 @@ claude mcp add --scope user local-coder -- D:\PythonProject\qwen\.venv\Scripts\p
 
 可选：
 - 子代理：把 `integrations/local-delegate.md` 复制到 `%USERPROFILE%\.claude\agents\`
-- 委托规则：把 `integrations/claude-md-snippet.md` 的内容加到项目或用户级 `CLAUDE.md`
+- 委托规则：把 `integrations/claude-md-snippet.md` 复制为用户级 `%USERPROFILE%\.claude\CLAUDE.md`（Claude Code）和 `%USERPROFILE%\.codex\AGENTS.md`（Codex）。核心是"读的活优先交给本地"，依据见 `bench/token-savings-2026-11-16/`
 - 如果长任务被 Claude Code 的工具超时打断：设置环境变量 `MCP_TOOL_TIMEOUT=900000`（毫秒）后重启 Claude Code
 
 注册时**不要用 `uv run`** 启动：`uv run` 每次都会尝试重装项目，而 `.venv\Scripts\local-coder.exe` 正被另一个客户端
