@@ -155,12 +155,13 @@ def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test
         lock.__enter__()
     except Busy as e:
         return {**base, "status": "busy", "error": str(e)}
+    job = None
+    p0, g0 = client.totals["prompt"], client.totals["gen"]
     try:
         try:
             job = Job.create(root, files, cfg.deny_patterns)
         except PathError as e:
             return {**base, "status": "error", "error": str(e)}
-        p0, g0 = client.totals["prompt"], client.totals["gen"]
         notes: list[str] = []
         feedback, status, tests, attempts, model_notes, data = "", "failed", {}, 0, "", {}
         files_tokens = estimate_tokens("".join(_file_block(root, f, cfg.deny_patterns) for f in files))
@@ -208,5 +209,12 @@ def implement(client, cfg: Config, root: Path, spec: str, files: list[str], test
         log_job(root, {"tool": "implement", "job_id": job.job_id, "status": status, "attempts": attempts,
                        "profile": client.last_profile, "local_tokens": out["local_tokens"]})
         return out
+    except Exception as e:
+        # Jobs that end in an exception (bad JSON after retries, server failure...) still cost local tokens:
+        # record them so usage statistics stay complete.
+        log_job(root, {"tool": "implement", "job_id": job.job_id if job else None, "status": "error",
+                       "error": str(e)[:300], "profile": client.last_profile,
+                       "local_tokens": {"prompt": client.totals["prompt"] - p0, "gen": client.totals["gen"] - g0}})
+        raise
     finally:
         lock.__exit__(None, None, None)

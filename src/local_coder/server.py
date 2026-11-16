@@ -1,6 +1,7 @@
 """MCP server (stdio) exposing the local model to Claude Code / other MCP clients."""
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 from pathlib import Path
@@ -48,6 +49,24 @@ async def _run(fn):
         return {"status": "error", "error": str(e)}
 
 
+@contextlib.contextmanager
+def _usage_logged(root: Path, tool: str, client: LlamaClient):
+    """Log local token usage for a read/digest call whether it succeeds or raises (if the model was called)."""
+    status, error = "ok", None
+    try:
+        yield
+    except Exception as e:
+        status, error = "error", str(e)[:300]
+        raise
+    finally:
+        if client.totals["calls"]:
+            rec = {"tool": tool, "status": status, "profile": client.last_profile,
+                   "local_tokens": {"prompt": client.totals["prompt"], "gen": client.totals["gen"]}}
+            if error:
+                rec["error"] = error
+            log_job(root, rec)
+
+
 def _strip(d: dict) -> dict:
     return {k: v for k, v in d.items() if not k.startswith("_")}
 
@@ -79,11 +98,10 @@ async def local_read(paths: list[str], question: str, max_answer_words: int = 30
         cfg = load_config()
         r = _root(root)
         client = LlamaClient(cfg, profile=profile)
-        out = read(client, cfg, r, paths, question, max_answer_words, memory=MemoryStore(r, cfg.deny_patterns),
-                   remember=remember)
+        with _usage_logged(r, "read", client):
+            out = read(client, cfg, r, paths, question, max_answer_words, memory=MemoryStore(r, cfg.deny_patterns),
+                       remember=remember)
         tok = {"prompt": client.totals["prompt"], "gen": client.totals["gen"]}
-        if client.totals["calls"]:
-            log_job(r, {"tool": "read", "profile": client.last_profile, "local_tokens": tok})
         return {"status": "error" if out.get("error") else "ok", **_strip(out), "profile": client.last_profile,
                 "local_tokens": tok}
     return await _run(work)
@@ -99,10 +117,9 @@ async def local_digest(cmd: str | None = None, text: str | None = None, focus: s
         cfg = load_config()
         r = _root(root)
         client = LlamaClient(cfg, profile=profile)
-        out = digest(client, cfg, r, cmd, text, focus)
+        with _usage_logged(r, "digest", client):
+            out = digest(client, cfg, r, cmd, text, focus)
         tok = {"prompt": client.totals["prompt"], "gen": client.totals["gen"]}
-        if client.totals["calls"]:
-            log_job(r, {"tool": "digest", "profile": client.last_profile, "local_tokens": tok})
         return {"status": "error" if out.get("error") else "ok", **out, "profile": client.last_profile,
                 "local_tokens": tok}
     return await _run(work)

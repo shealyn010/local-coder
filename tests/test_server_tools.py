@@ -79,3 +79,25 @@ def test_codex_sandbox_root_rejected(monkeypatch, cfg):
     bad = r"C:\Users\u\AppData\Local\Packages\OpenAI.Codex_x\AC\#!sandbox.{1}\Temp\proj"
     r = call("local_read", {"paths": ["a.py"], "question": "q", "root": bad})
     assert r["status"] == "error" and "sandbox" in r["error"]
+
+
+@pytest.mark.parametrize("tool,target,args", [
+    ("local_read", "read", {"paths": ["a.py"], "question": "q"}),
+    ("local_digest", "digest", {"text": "x"}),
+])
+def test_failed_read_digest_logged_with_tokens(monkeypatch, cfg, tmp_path, tool, target, args):
+    from local_coder.llm import LLMError
+    from local_coder.stats import summary
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setattr(server, "load_config", lambda: cfg)
+
+    def boom(client, *a, **k):
+        client.totals["prompt"] += 300
+        client.totals["gen"] += 20
+        client.totals["calls"] += 1
+        raise LLMError("model did not return valid JSON after 3 tries")
+
+    monkeypatch.setattr(server, target, boom)
+    r = call(tool, {**args, "root": str(tmp_path)})
+    assert r["status"] == "error"
+    assert summary(tmp_path) == {"jobs": 1, "prompt_tokens": 300, "gen_tokens": 20}

@@ -102,3 +102,22 @@ def test_logs_job(cfg, tmp_path):
     setup(tmp_path)
     implement(FakeClient([edit("x = 1", "x = 2")]), cfg, tmp_path, "s", ["a.py"], check_cmd("x = 2"))
     assert summary(tmp_path)["jobs"] == 1
+
+
+def test_failed_job_is_logged_with_tokens(cfg, tmp_path):
+    import pytest
+    from local_coder.llm import LLMError
+    from local_coder.stats import summary
+    setup(tmp_path)
+
+    class Broken(FakeClient):
+        def chat_json(self, messages, schema, think, max_tokens=16000):
+            self.totals["prompt"] += 500
+            self.totals["gen"] += 70
+            raise LLMError("model did not return valid JSON after 3 tries")
+
+    with pytest.raises(LLMError):
+        implement(Broken([]), cfg, tmp_path, "s", ["a.py"], "echo")
+    log = (tmp_path / ".local-coder" / "log.jsonl").read_text(encoding="utf-8")
+    assert '"status": "error"' in log and "valid JSON" in log
+    assert summary(tmp_path) == {"jobs": 1, "prompt_tokens": 500, "gen_tokens": 70}
