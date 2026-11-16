@@ -132,3 +132,12 @@ def test_build_args_include_sleep_idle(cfg):
 def test_profile_env_passed_to_server(cfg_q):
     env = sm.build_env(cfg_q.profiles["quality"])
     assert env["GGML_CUDA_NO_PINNED"] == "1" and "PATH" in env
+
+
+def test_idle_check_does_not_stop_on_unreadable_last_used(cfg, monkeypatch):
+    cfg.state_dir.mkdir(parents=True)
+    (cfg.state_dir / "server.json").write_text(json.dumps({"profile": "compact", "pid": 4242}))
+    (cfg.state_dir / "last_used").write_text("", encoding="utf-8")
+    stopped = []
+    monkeypatch.setattr(sm, "_stop_pid", lambda pid: stopped.append(pid))
+    assert sm.idle_check(cfg) is False and stopped == []

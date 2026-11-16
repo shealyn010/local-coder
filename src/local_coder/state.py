@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import msvcrt
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -47,12 +48,28 @@ def job_lock(state_dir: Path):
 
 
 def touch_last_used(state_dir: Path) -> None:
-    _lock_path(state_dir, "last_used").write_text(str(time.time()), encoding="utf-8")
+    """Atomically record 'now' (write a temp file, then replace), so readers never see a half-written file."""
+    target = _lock_path(state_dir, "last_used")
+    tmp = target.with_name(f"last_used.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(str(time.time()), encoding="utf-8")
+    for _ in range(20):
+        try:
+            os.replace(tmp, target)
+            return
+        except PermissionError:      # Windows: a reader has the file open for a moment
+            time.sleep(0.01)
+    tmp.unlink(missing_ok=True)
 
 
 def read_last_used(state_dir: Path) -> float:
+    """Last-use timestamp. 0.0 only if never used; an unreadable file counts as 'just used' so the idle
+    watchdog errs on the side of keeping a possibly-busy server alive."""
     p = Path(state_dir) / "last_used"
-    try:
-        return float(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    if not p.exists():
         return 0.0
+    for _ in range(5):
+        try:
+            return float(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            time.sleep(0.01)
+    return time.time()
